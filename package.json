@@ -19,7 +19,8 @@
   ],
   "activationEvents": [
     "onCommand:themespace.createTheme",
-    "onCommand:themespace.generateWorkspace"
+    "onCommand:themespace.generateWorkspace",
+    "onCommand:themespace.manageThemes"
   ],
   "contributes": {
     "commands": [
@@ -30,6 +31,10 @@
       {
         "command": "themespace.generateWorkspace",
         "title": "ThemeSpace: Generate Workspace File"
+      },
+      {
+        "command": "themespace.manageThemes",
+        "title": "ThemeSpace: Open theme manager"
       }
     ]
   },

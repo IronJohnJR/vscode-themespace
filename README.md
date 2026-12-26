@@ -24,6 +24,17 @@ Los temas se guardan en `.vscode/themespace.json` dentro de la primera carpeta d
 
 - `npm install`: instala las dependencias de desarrollo.
 - `npm run compile`: compila la extensión TypeScript en `dist/`.
+- `npm run check-types`: comprueba los tipos sin generar archivos.
 - `npm test`: compila la extensión y ejecuta las pruebas.
 
 Para probar la extensión, ábrela en VS Code y pulsa `F5` para iniciar el Extension Development Host.
+
+## Administrador visual de temas
+
+Además de los comandos existentes **ThemeSpace: Create Theme** y **ThemeSpace: Generate Workspace File**, el comando **ThemeSpace: Open theme manager** abre el editor visual del MVP.
+
+El administrador permite crear, editar, renombrar y eliminar temas, elegir colores con un valor hexadecimal (`#RRGGBB` o `#RRGGBBAA`) o con el selector de color del sistema, y aplicar una vista previa temporal en la ventana actual. La vista previa se puede cancelar para restaurar la configuración previa o confirmar para conservarla en el workspace abierto.
+
+Las definiciones del administrador se guardan como archivos JSON en el almacenamiento global de la extensión, separados de `.vscode/themespace.json`, que sigue siendo utilizado por los comandos existentes.
+
+Al seleccionar uno o varios temas (o **Generar todos**) se exporta una carpeta `tema-studio-export` con un manifiesto de extensión de temas, un archivo de tema y un `.code-workspace` por cada tema seleccionado. Si hay archivos con los mismos nombres, se pide confirmación antes de reemplazarlos.
