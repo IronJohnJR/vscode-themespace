@@ -41,7 +41,18 @@ Al seleccionar uno o varios temas (o **Generar todos**) se exporta una carpeta `
 
 ## Visual Studio Code
 
-Instalar la extension para test `ms-vscode.extension-test-runner`
+Para descubrir y ejecutar visualmente las pruebas `node:test` desde la vista **Testing** de VS Code, instala la extensión [node:test runner](https://marketplace.visualstudio.com/items?itemName=connor4312.nodejs-testing). Requiere Node.js 19 o superior.
+
+Como las pruebas usan los archivos compilados en `dist/`, el workspace ya incluye esta configuración en `.vscode/settings.json` para buscarlas en `tests` y compilar antes de ejecutarlas:
+
+```json
+{
+  "nodejs-testing.include": ["./tests"],
+  "nodejs-testing.pretest": ["npm", "run", "compile"]
+}
+```
+
+Luego ejecuta **Testing: Refresh Tests** desde la paleta de comandos. Esta extensión es opcional: `npm test` sigue siendo suficiente para ejecutar todas las pruebas desde la terminal.
 
 ## Entorno
 
