@@ -38,3 +38,18 @@ El administrador permite crear, editar, renombrar y eliminar temas, elegir color
 Las definiciones del administrador se guardan como archivos JSON en el almacenamiento global de la extensión, separados de `.vscode/themespace.json`, que sigue siendo utilizado por los comandos existentes.
 
 Al seleccionar uno o varios temas (o **Generar todos**) se exporta una carpeta `tema-studio-export` con un manifiesto de extensión de temas, un archivo de tema y un `.code-workspace` por cada tema seleccionado. Si hay archivos con los mismos nombres, se pide confirmación antes de reemplazarlos.
+
+## Visual Studio Code
+
+Instalar la extension para test `ms-vscode.extension-test-runner`
+
+## Entorno
+
+Instalar typescript local al proyecto
+
+```bash
+npm install -D typescript
+```
+
+
+
