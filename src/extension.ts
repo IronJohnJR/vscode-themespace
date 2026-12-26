@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { buildWorkspaceConfiguration, readThemes, saveTheme, Theme } from './themeStore';
+import { deactivateThemeStudio, registerThemeStudio } from './themeStudioManager';
 
 const themeFileName = 'themespace.json';
 
@@ -144,8 +145,11 @@ async function generateWorkspace(): Promise<void> {
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('themespace.createTheme', createTheme),
-    vscode.commands.registerCommand('themespace.generateWorkspace', generateWorkspace)
+    vscode.commands.registerCommand('themespace.generateWorkspace', generateWorkspace),
+    registerThemeStudio(context)
   );
 }
 
-export function deactivate(): void {}
+export async function deactivate(): Promise<void> {
+  await deactivateThemeStudio();
+}
