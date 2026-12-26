@@ -1,0 +1,41 @@
+{
+  "name": "vscode-themespace",
+  "version": "1.0.0",
+  "publisher": "ironjohnjr",
+  "description": "Crea temas personalizados y genera archivos de workspace de Visual Studio Code",
+  "main": "./dist/extension.js",
+  "scripts": {
+    "compile": "tsc -p ./",
+    "check-types": "tsc -p ./ --noEmit",
+    "test": "npm run compile && node --test"
+  },
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:themespace.createTheme",
+    "onCommand:themespace.generateWorkspace"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "themespace.createTheme",
+        "title": "ThemeSpace: Create Theme"
+      },
+      {
+        "command": "themespace.generateWorkspace",
+        "title": "ThemeSpace: Generate Workspace File"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.150.0",
+    "typescript": "^7.1.2"
+  }
+}
