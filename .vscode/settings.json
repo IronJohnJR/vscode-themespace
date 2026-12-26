@@ -1,0 +1,4 @@
+{
+  "nodejs-testing.include": ["./tests"],
+  "nodejs-testing.pretest": ["npm", "run", "compile"]
+}
