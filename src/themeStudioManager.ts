@@ -9,6 +9,7 @@ import {
 } from './themeModel';
 import { createGeneratedThemeFiles, writeThemeExport } from './themeGenerator';
 import { createThemeWebviewHtml } from './webview';
+import { showWorkspaceExportForm } from './workspaceExportForm';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 
@@ -261,24 +262,26 @@ function finishPreview(): void {
 }
 
 async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
-  const selectedFolder = await vscode.window.showOpenDialog({
-    canSelectFiles: false,
-    canSelectFolders: true,
-    canSelectMany: false,
-    openLabel: 'Seleccionar carpeta para exportar'
-  });
-  if (!selectedFolder?.[0]) {
+  const initialDirectory = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
+  const form = await showWorkspaceExportForm(
+    themes.map((theme) => ({ themeName: theme.name, defaultName: theme.name })),
+    initialDirectory
+  );
+  if (!form) {
     return;
   }
 
-  const exportDirectory = path.join(selectedFolder[0].fsPath, 'tema-studio-export');
+  const exportDirectory = form.destination;
+  const workspacesDirectory = form.inThemes
+    ? path.join(exportDirectory, 'themes')
+    : exportDirectory;
   const files = themes.map((theme) => createGeneratedThemeFiles(theme));
   const destinations = [
     path.join(exportDirectory, 'package.json'),
     ...files.flatMap((generated) => [
       path.join(exportDirectory, 'themes', `${generated.filename}.json`),
-      path.join(exportDirectory, `${generated.filename}.code-workspace`)
-    ])
+    ]),
+    ...form.filenames.map((filename) => path.join(workspacesDirectory, `${filename}.code-workspace`))
   ];
 
   const existing: string[] = [];
@@ -294,7 +297,7 @@ async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
   }
   if (existing.length > 0) {
     const answer = await vscode.window.showWarningMessage(
-      `Ya existen archivos de Tema Studio (${existing.join(', ')}). Se reemplazaran esos archivos, pero no se borraran otros.`,
+      `Ya existen archivos generados (${existing.join(', ')}). Se reemplazaran esos archivos, pero no se borraran otros.`,
       { modal: true },
       'Reemplazar'
     );
@@ -303,7 +306,10 @@ async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
     }
   }
 
-  await writeThemeExport(exportDirectory, themes);
+  await writeThemeExport(exportDirectory, themes, {
+    workspaceNames: form.filenames,
+    workspacesInThemes: form.inThemes
+  });
 
   const result = vscode.Uri.file(exportDirectory);
   await send({ type: 'generated', directory: result.fsPath });

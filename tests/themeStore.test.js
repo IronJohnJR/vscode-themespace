@@ -5,6 +5,7 @@ const { join } = require('node:path');
 const test = require('node:test');
 const {
   buildWorkspaceConfiguration,
+  getWorkspaceFolderPath,
   readThemes,
   saveTheme
 } = require('../dist/themeStore.js');
@@ -31,6 +32,7 @@ test('combines selected theme colors with later themes taking precedence', () =>
   ]);
 
   assert.deepEqual(configuration, {
+    folders: [{ path: '.' }],
     settings: {
       'workbench.colorCustomizations': {
         'editor.background': '#202020',
@@ -38,4 +40,20 @@ test('combines selected theme colors with later themes taking precedence', () =>
       }
     }
   });
+});
+
+test('resolves the project folder from the workspace file location', () => {
+  const projectFolder = join(tmpdir(), 'themespace-project');
+  assert.equal(
+    getWorkspaceFolderPath(join(projectFolder, 'Agenda.code-workspace'), projectFolder),
+    '.'
+  );
+  const themesWorkspace = join(projectFolder, 'themes', 'Agenda.code-workspace');
+  const folderPath = getWorkspaceFolderPath(themesWorkspace, projectFolder);
+  const configuration = buildWorkspaceConfiguration(
+    [{ name: 'Agenda', colors: { 'editor.background': '#101010' } }],
+    folderPath
+  );
+
+  assert.deepEqual(configuration.folders, [{ path: '..' }]);
 });
