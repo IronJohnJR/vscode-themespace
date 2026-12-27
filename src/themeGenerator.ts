@@ -16,11 +16,16 @@ export interface GeneratedThemeFiles {
   workspace: Record<string, unknown>;
 }
 
+export interface ThemeExportOptions {
+  workspaceNames?: string[];
+  workspacesInThemes?: boolean;
+}
+
 function filenameFor(theme: ThemeDefinition): string {
   return `${slugifyThemeName(theme.name)}-${theme.id.slice(0, 8)}`;
 }
 
-export function createGeneratedThemeFiles(theme: ThemeDefinition): GeneratedThemeFiles {
+export function createGeneratedThemeFiles(theme: ThemeDefinition, workspaceFolderPath = '.'): GeneratedThemeFiles {
   const filename = filenameFor(theme);
   const tokenCustomizations = toTokenColorCustomizations(theme);
   const semanticRules = toSemanticTokenRules(theme);
@@ -56,7 +61,7 @@ export function createGeneratedThemeFiles(theme: ThemeDefinition): GeneratedThem
     label: theme.name,
     theme: toThemeDocument(theme),
     workspace: {
-      folders: [{ path: '.' }],
+      folders: [{ path: workspaceFolderPath }],
       settings
     }
   };
@@ -87,27 +92,59 @@ export function createThemeExtensionManifest(themes: ThemeDefinition[]): Record<
   };
 }
 
-export async function writeThemeExport(exportDirectory: string, themes: ThemeDefinition[]): Promise<void> {
+export async function writeThemeExport(
+  exportDirectory: string,
+  themes: ThemeDefinition[],
+  options: ThemeExportOptions = {}
+): Promise<void> {
   if (themes.length === 0) {
     throw new Error('Selecciona al menos un tema para generar.');
+  }
+  if (options.workspaceNames && options.workspaceNames.length !== themes.length) {
+    throw new Error('Debe indicarse un nombre de workspace por cada tema.');
+  }
+
+  const workspaceNames = options.workspaceNames?.map(normalizeWorkspaceName);
+  if (workspaceNames && new Set(workspaceNames.map((name) => name.toLowerCase())).size !== workspaceNames.length) {
+    throw new Error('Cada workspace debe tener un nombre de archivo distinto.');
   }
 
   const themesDirectory = path.join(exportDirectory, 'themes');
   await fs.mkdir(themesDirectory, { recursive: true });
   const manifest = createThemeExtensionManifest(themes);
   await fs.writeFile(path.join(exportDirectory, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const workspacesDirectory = options.workspacesInThemes ? themesDirectory : exportDirectory;
+  const workspaceFolderPath = options.workspacesInThemes ? '..' : '.';
 
-  for (const theme of themes) {
-    const generated = createGeneratedThemeFiles(theme);
+  for (const [index, theme] of themes.entries()) {
+    const generated = createGeneratedThemeFiles(theme, workspaceFolderPath);
     await fs.writeFile(
       path.join(themesDirectory, `${generated.filename}.json`),
       `${JSON.stringify(generated.theme, null, 2)}\n`,
       'utf8'
     );
     await fs.writeFile(
-      path.join(exportDirectory, `${generated.filename}.code-workspace`),
+      path.join(workspacesDirectory, `${workspaceNames?.[index] ?? generated.filename}.code-workspace`),
       `${JSON.stringify(generated.workspace, null, 2)}\n`,
       'utf8'
     );
   }
+}
+
+function normalizeWorkspaceName(value: string): string {
+  let name = value.trim();
+  if (name.toLowerCase().endsWith('.code-workspace')) {
+    name = name.slice(0, -'.code-workspace'.length).trim();
+  }
+  if (
+    !name ||
+    name.length > 120 ||
+    /[<>:"/\\|?*]/.test(name) ||
+    /[. ]$/.test(name) ||
+    name === '.' ||
+    name === '..'
+  ) {
+    throw new Error('Los nombres deben ser válidos para archivos .code-workspace.');
+  }
+  return name;
 }

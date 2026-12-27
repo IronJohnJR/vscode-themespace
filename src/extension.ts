@@ -1,8 +1,9 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { promises as fs, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import * as vscode from 'vscode';
-import { buildWorkspaceConfiguration, readThemes, saveTheme, Theme } from './themeStore';
+import { buildWorkspaceConfiguration, getWorkspaceFolderPath, readThemes, saveTheme, Theme } from './themeStore';
 import { deactivateThemeStudio, registerThemeStudio } from './themeStudioManager';
+import { showWorkspaceExportForm } from './workspaceExportForm';
 
 const themeFileName = 'themespace.json';
 
@@ -103,12 +104,12 @@ async function generateWorkspace(): Promise<void> {
   }
 
   const items: ThemeQuickPickItem[] = [
-    { label: 'Todos los temas', description: 'Combina los colores de todos los temas', allThemes: true },
+    { label: 'Todos los temas', description: 'Genera un workspace por tema', allThemes: true },
     ...themes.map((theme) => ({ label: theme.name, theme }))
   ];
   const selected = await vscode.window.showQuickPick(items, {
     canPickMany: true,
-    placeHolder: 'Selecciona uno o varios temas para el workspace'
+    placeHolder: 'Selecciona uno o varios temas para generar workspaces'
   });
   if (!selected?.length) {
     return;
@@ -117,29 +118,70 @@ async function generateWorkspace(): Promise<void> {
   const selectedThemes = selected.some((item) => item.allThemes)
     ? themes
     : selected.flatMap((item) => (item.theme ? [item.theme] : []));
+  if (selectedThemes.length === 0) {
+    return;
+  }
+
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) {
     void vscode.window.showErrorMessage('El workspace ya no está disponible.');
     return;
   }
 
-  const workspaceFile = await vscode.window.showSaveDialog({
-    saveLabel: 'Generar workspace',
-    filters: { 'Workspace de Visual Studio Code': ['code-workspace'] },
-    defaultUri: vscode.Uri.file(join(workspaceFolder.uri.fsPath, 'workspace.code-workspace'))
-  });
-  if (!workspaceFile) {
-    return;
-  }
-
   try {
-    const configuration = buildWorkspaceConfiguration(selectedThemes);
-    writeFileSync(workspaceFile.fsPath, `${JSON.stringify(configuration, null, 2)}\n`, 'utf8');
-    void vscode.window.showInformationMessage(`Workspace generado: ${workspaceFile.fsPath}`);
+    const form = await showWorkspaceExportForm(
+      selectedThemes.map((theme) => ({ themeName: theme.name, defaultName: theme.name })),
+      workspaceFolder.uri.fsPath
+    );
+    if (!form) {
+      return;
+    }
+
+    const outputDirectory = form.inThemes ? join(form.destination, 'themes') : form.destination;
+    const workspaceFiles = selectedThemes.map((theme, index) => ({
+      theme,
+      path: join(outputDirectory, `${form.filenames[index]}.code-workspace`)
+    }));
+
+    const existing: string[] = [];
+    for (const workspaceFile of workspaceFiles) {
+      try {
+        await fs.access(workspaceFile.path);
+        existing.push(workspaceFile.path);
+      } catch (error) {
+        if (!isNodeError(error, 'ENOENT')) {
+          throw error;
+        }
+      }
+    }
+    if (existing.length > 0) {
+      const answer = await vscode.window.showWarningMessage(
+        `Ya existen workspaces (${existing.join(', ')}). ¿Quieres reemplazarlos?`,
+        { modal: true },
+        'Reemplazar'
+      );
+      if (answer !== 'Reemplazar') {
+        return;
+      }
+    }
+
+    for (const workspaceFile of workspaceFiles) {
+      const folderPath = getWorkspaceFolderPath(workspaceFile.path, workspaceFolder.uri.fsPath);
+      const configuration = buildWorkspaceConfiguration([workspaceFile.theme], folderPath);
+      mkdirSync(dirname(workspaceFile.path), { recursive: true });
+      writeFileSync(workspaceFile.path, `${JSON.stringify(configuration, null, 2)}\n`, 'utf8');
+    }
+    void vscode.window.showInformationMessage(
+      `Se generaron ${workspaceFiles.length} workspace(s) en ${outputDirectory}.`
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     void vscode.window.showErrorMessage(`No se pudo generar el workspace: ${message}`);
   }
+}
+
+function isNodeError(error: unknown, code: string): error is NodeJS.ErrnoException {
+  return error instanceof Error && 'code' in error && error.code === code;
 }
 
 export function activate(context: vscode.ExtensionContext): void {

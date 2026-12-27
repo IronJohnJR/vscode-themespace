@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, relative, sep } from 'node:path';
 
 export interface Theme {
   name: string;
@@ -56,11 +56,17 @@ export function saveTheme(filePath: string, theme: Theme): void {
   writeFileSync(filePath, `${JSON.stringify(file, null, 2)}\n`, 'utf8');
 }
 
-export function buildWorkspaceConfiguration(themes: Theme[]): {
+export function getWorkspaceFolderPath(workspaceFilePath: string, workspaceFolderPath: string): string {
+  return relative(dirname(workspaceFilePath), workspaceFolderPath).split(sep).join('/') || '.';
+}
+
+export function buildWorkspaceConfiguration(themes: Theme[], folderPath = '.'): {
+  folders: Array<{ path: string }>;
   settings: { 'workbench.colorCustomizations': Record<string, string> };
 } {
   const colors = Object.assign({}, ...themes.map((theme) => theme.colors));
   return {
+    folders: [{ path: folderPath }],
     settings: {
       'workbench.colorCustomizations': colors
     }

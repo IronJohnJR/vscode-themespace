@@ -65,3 +65,43 @@ test('writes one theme file and workspace for each selected theme', async (t) =>
     assert.equal(workspace.settings['workbench.colorTheme'], files.label);
   }
 });
+
+test('writes custom-named workspaces in the themes folder with a project-relative path', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'tema-studio-named-export-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const themes = [
+    createDefaultTheme('first-12345678', 'IronJohn'),
+    createDefaultTheme('second-12345678', 'Noche')
+  ];
+
+  await writeThemeExport(directory, themes, {
+    workspaceNames: ['Agenda', 'Catalogo'],
+    workspacesInThemes: true
+  });
+
+  const themeFiles = await fs.readdir(path.join(directory, 'themes'));
+  assert.equal(themeFiles.includes('Agenda.code-workspace'), true);
+  assert.equal(themeFiles.includes('Catalogo.code-workspace'), true);
+  assert.equal(themeFiles.some((name) => name.startsWith('ironjohn-') && name.endsWith('.json')), true);
+  for (const filename of ['Agenda.code-workspace', 'Catalogo.code-workspace']) {
+    const workspace = JSON.parse(await fs.readFile(path.join(directory, 'themes', filename), 'utf8'));
+    assert.equal(workspace.folders[0].path, '..');
+  }
+});
+
+test('rejects duplicate workspace filenames before writing export files', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'tema-studio-duplicate-export-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const themes = [
+    createDefaultTheme('first-12345678', 'Uno'),
+    createDefaultTheme('second-12345678', 'Dos')
+  ];
+
+  await assert.rejects(
+    writeThemeExport(directory, themes, {
+      workspaceNames: ['Agenda', 'agenda']
+    }),
+    /nombre de archivo distinto/
+  );
+  await assert.rejects(fs.access(path.join(directory, 'package.json')), { code: 'ENOENT' });
+});

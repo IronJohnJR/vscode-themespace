@@ -13,8 +13,8 @@ export function createThemeWebviewHtml(webview: vscode.Webview): string {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
   <title>Tema Studio</title>
   <style nonce="${nonce}">
-    :root { color-scheme: light dark; }
-    body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); padding: 0 1.25rem 2rem; }
+    :root { color-scheme: var(--vscode-color-scheme, light dark); }
+    body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background-color: var(--vscode-editor-background); padding: 0 1.25rem 2rem; }
     h1 { font-size: 1.45rem; }
     button, input, select { font: inherit; }
     button { margin: .2rem; padding: .35rem .7rem; }

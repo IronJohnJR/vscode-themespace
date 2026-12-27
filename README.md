@@ -15,8 +15,8 @@ Extensión de Visual Studio Code para guardar temas personalizados y generar arc
    }
    ```
 
-4. Ejecuta **ThemeSpace: Generate Workspace File** y selecciona uno o varios temas. Elige **Todos los temas** para combinarlos todos.
-5. Selecciona dónde guardar el archivo generado. Los colores de los temas seleccionados se combinan; si un color se repite, prevalece el valor del último tema seleccionado.
+4. Ejecuta **ThemeSpace: Generate Workspace File** y selecciona uno o varios temas. Elige **Todos los temas** para generar un workspace por cada tema.
+5. En el formulario web, la primera carpeta abierta en VS Code aparece como destino inicial; puedes cambiarla con **Examinar**. Decide si guardar los workspaces en `themes/` y confirma un nombre editable para cada tema. Cada workspace referencia correctamente la carpeta del proyecto.
 
 Los temas se guardan en `.vscode/themespace.json` dentro de la primera carpeta del workspace abierto. Si se crea un tema con el mismo nombre que uno existente, la extensión pide confirmación antes de reemplazarlo.
 
@@ -37,7 +37,7 @@ El administrador permite crear, editar, renombrar y eliminar temas, elegir color
 
 Las definiciones del administrador se guardan como archivos JSON en el almacenamiento global de la extensión, separados de `.vscode/themespace.json`, que sigue siendo utilizado por los comandos existentes.
 
-Al seleccionar uno o varios temas (o **Generar todos**) se exporta una carpeta `tema-studio-export` con un manifiesto de extensión de temas, un archivo de tema y un `.code-workspace` por cada tema seleccionado. Si hay archivos con los mismos nombres, se pide confirmación antes de reemplazarlos.
+Al seleccionar uno o varios temas (o **Generar todos**) se abre un formulario web con el mismo tema visual de VS Code. La primera carpeta del workspace abierto aparece como destino inicial y se puede cambiar con **Examinar**. El formulario también permite guardar los workspaces en `themes/` y editar un nombre por workspace. En la carpeta elegida se genera el manifiesto de extensión y un archivo JSON de tema por tema; los workspaces se guardan en la raíz elegida o en su subcarpeta `themes/`. Si ya existen archivos de salida, se pide confirmación antes de reemplazarlos.
 
 ## Visual Studio Code
 
