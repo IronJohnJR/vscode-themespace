@@ -6,6 +6,9 @@
 - Permite crear temas personalizados y generar workspaces con ajustes de desarrollo.
 - Incluye un administrador visual de temas, previsualización y exportación de temas.
 
-## Próxima versión planificada
+## 1.0.1 — sin publicar
 
-- **1.0.1:** incorporación de soporte multilingüe. Esta versión todavía no está publicada ni definida como release.
+- Se incorpora soporte en español e inglés para la interfaz de la extensión.
+- Se añade la configuración `themespace.language` para elegir español, inglés, el idioma del editor o el del sistema.
+- Los idiomas no implementados usan inglés.
+- Se añade `themespace.colorValidation` para ignorar, advertir o pedir confirmación ante fondos incompatibles con el tipo de tema.

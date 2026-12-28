@@ -20,6 +20,29 @@ Extensión de Visual Studio Code para guardar temas personalizados y generar arc
 
 Los temas se guardan en `.vscode/themespace.json` dentro de la primera carpeta del workspace abierto. Si se crea un tema con el mismo nombre que uno existente, la extensión pide confirmación antes de reemplazarlo.
 
+## Idioma de la interfaz
+
+ThemeSpace incluye la interfaz en español e inglés. En **Settings**, configura `ThemeSpace: Language` con una de estas opciones:
+
+- `editor` (predeterminada): usa el idioma de visualización de VS Code.
+- `system`: usa el idioma del sistema operativo donde se ejecuta el host de la extensión.
+- `es`: fuerza español.
+- `en`: fuerza inglés.
+
+En las opciones automáticas, los locales regionales se reconocen por su idioma base. Si el idioma detectado no está implementado, ThemeSpace usa inglés. En una sesión remota, `system` corresponde al sistema del host remoto. Los paneles que ya estaban abiertos conservan el idioma con que se crearon; vuelve a abrir Tema Studio o el formulario para aplicar un cambio de idioma.
+
+Los títulos de comandos y las etiquetas estáticas del manifiesto se localizan según el idioma de Visual Studio Code, como define su mecanismo de extensiones. La opción de ThemeSpace controla los mensajes y paneles que la extensión genera en tiempo de ejecución.
+
+## Consistencia de colores de fondo
+
+La opción `themespace.colorValidation` controla la comprobación de los fondos principales del tema:
+
+- `none` (predeterminada): no añade comprobaciones, igual que el comportamiento anterior.
+- `warn`: resalta y avisa cuando `Fondo` o `Título y barras` no coinciden con el tipo claro u oscuro; permite guardar.
+- `control`: marca la incompatibilidad como error y pide confirmación al guardar. Si confirmas, se guarda; si cancelas, no se guarda.
+
+La comparación usa luminancia relativa sRGB con umbral `0.5`; se ignora el canal alfa. Los temas oscuros y de alto contraste oscuro esperan fondos por debajo del umbral; los claros y de alto contraste claro, por encima. No se evalúan texto, sintaxis, acentos ni colores de diff. Esta regla comprueba polaridad claro/oscuro, no la relación de contraste WCAG entre texto y fondo.
+
 ## Desarrollo
 
 - `npm install`: instala las dependencias de desarrollo.

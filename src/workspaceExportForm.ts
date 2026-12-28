@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { createWorkspaceExportFormHtml, WorkspaceFormEntry } from './workspaceExportFormView';
+import { Language, translate } from './i18n';
+import { localizeErrorMessage } from './localization';
 
 export interface WorkspaceExportFormResult {
   destination: string;
@@ -11,19 +13,20 @@ export interface WorkspaceExportFormResult {
 
 export async function showWorkspaceExportForm(
   entries: WorkspaceFormEntry[],
-  initialDirectory = ''
+  initialDirectory = '',
+  language: Language = 'es'
 ): Promise<WorkspaceExportFormResult | undefined> {
   if (entries.length === 0) {
-    throw new Error('Selecciona al menos un tema para generar.');
+    throw new Error(translate(language, 'selectedThemeRequired'));
   }
 
   const panel = vscode.window.createWebviewPanel(
     'themespace.workspaceExportForm',
-    'Generar workspaces',
+    translate(language, 'exportWorkspacesTitle'),
     vscode.ViewColumn.Active,
     { enableScripts: true }
   );
-  panel.webview.html = createWorkspaceExportFormHtml(entries, initialDirectory);
+  panel.webview.html = createWorkspaceExportFormHtml(entries, initialDirectory, language);
 
   return new Promise((resolve) => {
     let completed = false;
@@ -54,7 +57,7 @@ export async function showWorkspaceExportForm(
 
     async function handleMessage(message: unknown): Promise<void> {
       if (!isRecord(message) || typeof message.type !== 'string') {
-        sendError('El formulario envió una solicitud inválida.');
+        sendError(translate(language, 'formInvalidRequest'));
         return;
       }
       if (message.type === 'cancel') {
@@ -68,7 +71,7 @@ export async function showWorkspaceExportForm(
             canSelectFiles: false,
             canSelectFolders: true,
             canSelectMany: false,
-            openLabel: 'Seleccionar carpeta destino',
+            openLabel: translate(language, 'selectDestination'),
             defaultUri
           });
           if (folders?.[0]) {
@@ -79,7 +82,7 @@ export async function showWorkspaceExportForm(
             });
           }
         } catch (error) {
-          sendError(errorMessage(error));
+          sendError(localizeErrorMessage(errorMessage(error), language));
         }
         return;
       }
@@ -90,36 +93,36 @@ export async function showWorkspaceExportForm(
         !Array.isArray(message.filenames) ||
         !message.filenames.every((filename) => typeof filename === 'string')
       ) {
-        sendError('El formulario envió datos inválidos.');
+        sendError(translate(language, 'formInvalidData'));
         return;
       }
 
       try {
         const destination = message.destination.trim();
         if (!path.isAbsolute(destination)) {
-          throw new Error('Selecciona una carpeta destino válida.');
+          throw new Error(translate(language, 'validDestinationRequired'));
         }
         const stat = await fs.stat(destination);
         if (!stat.isDirectory()) {
-          throw new Error('El destino seleccionado no es una carpeta.');
+          throw new Error(translate(language, 'destinationNotDirectory'));
         }
         if (message.filenames.length !== entries.length) {
-          throw new Error('Falta un nombre de archivo para uno o más temas.');
+          throw new Error(translate(language, 'missingWorkspaceNames'));
         }
-        const filenames = normalizeFilenames(message.filenames);
+        const filenames = normalizeFilenames(message.filenames, language);
         finish({
           destination: path.resolve(destination),
           inThemes: message.inThemes,
           filenames
         });
       } catch (error) {
-        sendError(errorMessage(error));
+        sendError(localizeErrorMessage(errorMessage(error), language));
       }
     }
   });
 }
 
-function normalizeFilenames(values: string[]): string[] {
+function normalizeFilenames(values: string[], language: Language): string[] {
   const filenames = values.map((value) => {
     let name = value.trim();
     if (name.toLowerCase().endsWith('.code-workspace')) {
@@ -133,12 +136,12 @@ function normalizeFilenames(values: string[]): string[] {
       name === '.' ||
       name === '..'
     ) {
-      throw new Error('Los nombres deben ser válidos para archivos .code-workspace.');
+      throw new Error(translate(language, 'validWorkspaceNames'));
     }
     return name;
   });
   if (new Set(filenames.map((name) => name.toLowerCase())).size !== filenames.length) {
-    throw new Error('Cada workspace debe tener un nombre de archivo distinto.');
+    throw new Error(translate(language, 'duplicateWorkspaceFilename'));
   }
   return filenames;
 }

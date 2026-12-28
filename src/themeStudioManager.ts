@@ -1,8 +1,11 @@
 import * as vscode from 'vscode';
 import { createThemeId, ThemeStore } from './themeStudioStore';
 import {
+  COLOR_ROLE_DEFINITIONS,
+  ColorRole,
   normalizeTheme,
   ThemeDefinition,
+  ThemeType,
   toSemanticTokenRules,
   toTokenColorCustomizations,
   toWorkbenchColors
@@ -12,6 +15,9 @@ import { createThemeWebviewHtml } from './webview';
 import { showWorkspaceExportForm } from './workspaceExportForm';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { getColorValidationIssues, requiresColorSaveConfirmation } from './colorValidation';
+import { getColorValidationMode, getCurrentLanguage, localizeErrorMessage, t } from './localization';
+import { TranslationKey } from './i18n';
 
 const PREVIEW_SETTING_KEYS = [
   'workbench.colorCustomizations',
@@ -24,17 +30,25 @@ type PreviewSnapshot = Map<PreviewSettingKey, unknown>;
 
 let store: ThemeStore;
 let panel: vscode.WebviewPanel | undefined;
+let panelLanguage: string | undefined;
 let previewSnapshot: PreviewSnapshot | undefined;
 let previewThemeId: string | undefined;
 
 export function registerThemeStudio(context: vscode.ExtensionContext): vscode.Disposable {
+  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
+    if (event.affectsConfiguration('themespace.colorValidation') && panel) {
+      void panel.webview.postMessage({ type: 'refreshColorValidation' });
+    }
+  }));
   return vscode.commands.registerCommand('themespace.manageThemes', async () => {
     try {
       store = new ThemeStore(context.globalStorageUri.fsPath);
       await store.initialize();
       openManager(context);
     } catch (error) {
-      void vscode.window.showErrorMessage(`No se pudo abrir Tema Studio: ${errorMessage(error)}`);
+      void vscode.window.showErrorMessage(t('themeStudioOpenFailed', {
+        error: localizeErrorMessage(errorMessage(error))
+      }));
     }
   });
 }
@@ -47,28 +61,38 @@ export async function deactivateThemeStudio(): Promise<void> {
 
 function openManager(context: vscode.ExtensionContext): void {
   if (panel) {
+    const language = getCurrentLanguage();
+    if (panelLanguage !== language) {
+      panel.webview.html = createThemeWebviewHtml(panel.webview, language);
+      panelLanguage = language;
+    }
     panel.reveal(vscode.ViewColumn.Active);
     return;
   }
 
+  const language = getCurrentLanguage();
   panel = vscode.window.createWebviewPanel(
     'temaStudio.manager',
-    'Tema Studio',
+    t('themeStudioTitle'),
     vscode.ViewColumn.Active,
     {
       enableScripts: true,
       retainContextWhenHidden: true
     }
   );
-  panel.webview.html = createThemeWebviewHtml(panel.webview);
+  panelLanguage = language;
+  panel.webview.html = createThemeWebviewHtml(panel.webview, language);
   panel.webview.onDidReceiveMessage((message: unknown) => {
     void handleWebviewMessage(context, message);
   }, undefined, context.subscriptions);
   panel.onDidDispose(() => {
     panel = undefined;
+    panelLanguage = undefined;
     if (previewSnapshot) {
       void restorePreview().catch((error: unknown) => {
-        void vscode.window.showErrorMessage(`No se pudo restaurar la vista previa: ${errorMessage(error)}`);
+        void vscode.window.showErrorMessage(t('themePreviewRestoreFailed', {
+          error: localizeErrorMessage(errorMessage(error))
+        }));
       });
     }
   }, undefined, context.subscriptions);
@@ -77,7 +101,7 @@ function openManager(context: vscode.ExtensionContext): void {
 async function handleWebviewMessage(context: vscode.ExtensionContext, message: unknown): Promise<void> {
   try {
     if (!isRecord(message) || typeof message.type !== 'string') {
-      throw new Error('Se recibio un mensaje invalido desde el editor de temas.');
+      throw new Error(t('invalidWebviewMessage'));
     }
 
     switch (message.type) {
@@ -87,7 +111,7 @@ async function handleWebviewMessage(context: vscode.ExtensionContext, message: u
       case 'newTheme': {
         const theme = {
           id: createThemeId(),
-          name: 'Nuevo tema',
+          name: t('newTheme'),
           type: 'dark',
           colors: {
             background: '#121526',
@@ -105,8 +129,54 @@ async function handleWebviewMessage(context: vscode.ExtensionContext, message: u
         await send({ type: 'newTheme', theme });
         return;
       }
+      case 'validateColors': {
+        const draft = requireColorValidationDraft(message);
+        await send({
+          type: 'colorValidation',
+          requestId: draft.requestId,
+          mode: getColorValidationMode(),
+          issues: getColorValidationIssues(draft)
+        });
+        return;
+      }
       case 'save': {
-        const theme = await store.save(message.theme);
+        const theme = normalizeTheme(message.theme);
+        const validationMode = getColorValidationMode();
+        const issues = getColorValidationIssues(theme);
+        if (requiresColorSaveConfirmation(validationMode, issues.length)) {
+          const roleKeys: Record<ColorRole, TranslationKey> = {
+            background: 'roleBackground',
+            text: 'roleText',
+            border: 'roleBorder',
+            title: 'roleTitle',
+            syntax: 'roleSyntax',
+            literal: 'roleLiteral',
+            alert: 'roleAlert',
+            error: 'roleError',
+            diffRemoved: 'roleDiffRemoved',
+            diffInserted: 'roleDiffInserted'
+          };
+          const themeTypeKey: Record<ThemeType, TranslationKey> = {
+            dark: 'dark',
+            light: 'light',
+            'hc-dark': 'highContrastDark',
+            'hc-light': 'highContrastLight'
+          };
+          const saveAnyway = t('saveAnyway');
+          const answer = await vscode.window.showWarningMessage(
+            t('colorSaveConfirmation', {
+              themeType: t(themeTypeKey[theme.type]),
+              roles: issues.map((issue) => t(roleKeys[issue.role])).join(', ')
+            }),
+            { modal: true },
+            saveAnyway
+          );
+          if (answer !== saveAnyway) {
+            await send({ type: 'saveCancelled' });
+            return;
+          }
+        }
+        await store.save(theme);
         await send({ type: 'saved', theme });
         await sendThemes();
         return;
@@ -149,16 +219,16 @@ async function handleWebviewMessage(context: vscode.ExtensionContext, message: u
       case 'generateAll': {
         const themes = await store.list();
         if (themes.length === 0) {
-          throw new Error('No hay temas para generar.');
+          throw new Error(t('noThemesToGenerate'));
         }
         await generateThemes(themes);
         return;
       }
       default:
-        throw new Error(`Operacion no reconocida: ${message.type}`);
+        throw new Error(t('unknownOperation', { operation: message.type }));
     }
   } catch (error) {
-    await send({ type: 'error', message: errorMessage(error) });
+    await send({ type: 'error', message: localizeErrorMessage(errorMessage(error)) });
   }
 }
 
@@ -174,7 +244,7 @@ async function send(message: Record<string, unknown>): Promise<void> {
 
 async function applyPreview(theme: ThemeDefinition): Promise<void> {
   if (!vscode.workspace.workspaceFolders?.length && !vscode.workspace.workspaceFile) {
-    throw new Error('Abre una carpeta o workspace antes de usar la vista previa temporal.');
+    throw new Error(t('previewNeedsWorkspace'));
   }
   if (previewSnapshot) {
     await restorePreview();
@@ -227,8 +297,13 @@ async function applyPreview(theme: ThemeDefinition): Promise<void> {
         restoreErrors.push(`${key}: ${errorMessage(restoreError)}`);
       }
     }
-    const suffix = restoreErrors.length > 0 ? ` No se pudieron restaurar: ${restoreErrors.join('; ')}.` : '';
-    throw new Error(`No se pudo aplicar la vista previa: ${errorMessage(error)}.${suffix}`);
+    const suffix = restoreErrors.length > 0
+      ? t('previewRestorePartial', { errors: restoreErrors.join('; ') })
+      : '';
+    throw new Error(t('previewApplyFailed', {
+      error: localizeErrorMessage(errorMessage(error)),
+      suffix
+    }));
   }
 
   previewSnapshot = previous;
@@ -252,7 +327,7 @@ async function restorePreview(): Promise<void> {
   previewSnapshot = undefined;
   previewThemeId = undefined;
   if (errors.length > 0) {
-    throw new Error(`No se pudo restaurar completamente la configuracion anterior: ${errors.join('; ')}.`);
+    throw new Error(t('previewRestoreFailed', { errors: errors.join('; ') }));
   }
 }
 
@@ -265,7 +340,8 @@ async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
   const initialDirectory = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
   const form = await showWorkspaceExportForm(
     themes.map((theme) => ({ themeName: theme.name, defaultName: theme.name })),
-    initialDirectory
+    initialDirectory,
+    getCurrentLanguage()
   );
   if (!form) {
     return;
@@ -297,11 +373,11 @@ async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
   }
   if (existing.length > 0) {
     const answer = await vscode.window.showWarningMessage(
-      `Ya existen archivos generados (${existing.join(', ')}). Se reemplazaran esos archivos, pero no se borraran otros.`,
+      t('generatedFilesExist', { files: existing.join(', ') }),
       { modal: true },
-      'Reemplazar'
+      t('replace')
     );
-    if (answer !== 'Reemplazar') {
+    if (answer !== t('replace')) {
       return;
     }
   }
@@ -313,7 +389,10 @@ async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
 
   const result = vscode.Uri.file(exportDirectory);
   await send({ type: 'generated', directory: result.fsPath });
-  void vscode.window.showInformationMessage(`Se generaron ${themes.length} tema(s) y sus workspaces en ${result.fsPath}.`);
+  void vscode.window.showInformationMessage(t('generatedThemesInfo', {
+    count: themes.length,
+    directory: result.fsPath
+  }));
 }
 
 function asStringRecord(value: unknown): Record<string, string> {
@@ -339,16 +418,46 @@ function isTemaStudioRule(value: unknown): boolean {
 
 function requireString(value: unknown, name: string): string {
   if (typeof value !== 'string' || value.length === 0) {
-    throw new Error(`El campo "${name}" debe ser texto.`);
+    throw new Error(t('invalidFieldText', { name }));
   }
   return value;
 }
 
 function requireStringArray(value: unknown, name: string): string[] {
   if (!Array.isArray(value) || value.length === 0 || value.some((entry) => typeof entry !== 'string')) {
-    throw new Error(`El campo "${name}" debe contener al menos un identificador.`);
+    throw new Error(t('invalidFieldIdentifiers', { name }));
   }
   return value;
+}
+
+function requireColorValidationDraft(message: Record<string, unknown>): {
+  requestId: number;
+  type: ThemeType;
+  colors: Record<ColorRole, string>;
+} {
+  const { requestId, themeType, colors } = message;
+  if (
+    typeof requestId !== 'number' ||
+    !Number.isInteger(requestId) ||
+    !isThemeType(themeType) ||
+    !isRecord(colors) ||
+    !hasColorRoles(colors)
+  ) {
+    throw new Error(t('invalidColorValidationDraft'));
+  }
+  return {
+    requestId,
+    type: themeType,
+    colors
+  };
+}
+
+function isThemeType(value: unknown): value is ThemeType {
+  return value === 'dark' || value === 'light' || value === 'hc-dark' || value === 'hc-light';
+}
+
+function hasColorRoles(value: Record<string, unknown>): value is Record<ColorRole, string> {
+  return COLOR_ROLE_DEFINITIONS.every((role) => typeof value[role.id] === 'string');
 }
 
 function isNodeError(error: unknown, code: string): error is NodeJS.ErrnoException {

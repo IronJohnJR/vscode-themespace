@@ -1,9 +1,9 @@
 {
   "name": "vscode-themespace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "IronJohnR",
-  "displayName": "ThemeSpace",
-  "description": "Crea temas personalizados y genera archivos de workspace de Visual Studio Code",
+  "displayName": "%extension.displayName%",
+  "description": "%extension.description%",
   "repository": {
     "type": "git",
     "url": "https://github.com/IronJohnJR/vscode-themespace.git"
@@ -32,17 +32,45 @@
     "commands": [
       {
         "command": "themespace.createTheme",
-        "title": "ThemeSpace: Create Theme"
+        "title": "%command.createTheme%"
       },
       {
         "command": "themespace.generateWorkspace",
-        "title": "ThemeSpace: Generate Workspace File"
+        "title": "%command.generateWorkspace%"
       },
       {
         "command": "themespace.manageThemes",
-        "title": "ThemeSpace: Open theme manager"
+        "title": "%command.manageThemes%"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "%configuration.title%",
+      "properties": {
+        "themespace.language": {
+          "type": "string",
+          "enum": ["editor", "system", "es", "en"],
+          "default": "editor",
+          "description": "%language.description%",
+          "enumDescriptions": [
+            "%language.editor%",
+            "%language.system%",
+            "%language.spanish%",
+            "%language.english%"
+          ]
+        },
+        "themespace.colorValidation": {
+          "type": "string",
+          "enum": ["none", "warn", "control"],
+          "default": "none",
+          "description": "%colorValidation.description%",
+          "enumDescriptions": [
+            "%colorValidation.none%",
+            "%colorValidation.warn%",
+            "%colorValidation.control%"
+          ]
+        }
+      }
+    }
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
