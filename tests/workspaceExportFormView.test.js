@@ -22,6 +22,19 @@ test('escapes theme names before rendering them into the form', () => {
     { themeName: '"><script>alert(1)</script>', defaultName: 'Agenda' }
   ]);
 
-  assert.match(html, /Archivo de &quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html, /Archivo de &quot;&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /Archivo de "><script>/);
+});
+
+test('renders the workspace form in English when selected', () => {
+  const html = createWorkspaceExportFormHtml([
+    { themeName: 'Midnight', defaultName: 'Midnight' }
+  ], 'C:\\Projects\\Agenda', 'en');
+
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /Generate workspaces/);
+  assert.match(html, /Destination folder/);
+  assert.match(html, /Browse\.\.\./);
+  assert.match(html, /File for &quot;Midnight&quot;/);
+  assert.doesNotMatch(html, /Examinar/);
 });

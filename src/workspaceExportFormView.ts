@@ -1,3 +1,5 @@
+import { getTranslations, Language, translate } from './i18n';
+
 export interface WorkspaceFormEntry {
   themeName: string;
   defaultName: string;
@@ -5,23 +7,25 @@ export interface WorkspaceFormEntry {
 
 export function createWorkspaceExportFormHtml(
   entries: WorkspaceFormEntry[],
-  initialDirectory = ''
+  initialDirectory = '',
+  language: Language = 'es'
 ): string {
   const nonce = getNonce();
+  const messages = JSON.stringify(getTranslations(language));
   const entryFields = entries.map((entry, index) => `
     <div class="file-row">
-      <label for="workspace-name-${index}">Archivo de ${escapeHtml(entry.themeName)}</label>
+      <label for="workspace-name-${index}">${escapeHtml(translate(language, 'fileForTheme', { name: entry.themeName }))}</label>
       <input id="workspace-name-${index}" data-workspace-name type="text" value="${escapeHtml(entry.defaultName)}" maxlength="120" autocomplete="off" required>
       <span class="filename-preview" aria-live="polite"></span>
     </div>`).join('');
 
   return `<!DOCTYPE html>
-<html lang="es">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
-  <title>Generar workspaces</title>
+  <title>${translate(language, 'exportWorkspacesTitle')}</title>
   <style nonce="${nonce}">
     :root { color-scheme: var(--vscode-color-scheme, light dark); }
     body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background-color: var(--vscode-editor-background); max-width: 48rem; padding: 1rem 1.5rem 2rem; }
@@ -46,31 +50,35 @@ export function createWorkspaceExportFormHtml(
   </style>
 </head>
 <body>
-  <h1>Generar workspaces</h1>
-  <p class="muted">Elige la carpeta de salida y confirma el nombre de cada archivo. Se creará un workspace por tema.</p>
+  <h1>${translate(language, 'exportWorkspacesTitle')}</h1>
+  <p class="muted">${translate(language, 'exportDescription')}</p>
   <form id="workspace-form">
     <div>
-      <label for="destination">Carpeta destino</label>
+      <label for="destination">${translate(language, 'destinationFolder')}</label>
       <div class="destination-row">
         <input id="destination" type="text" value="${escapeHtml(initialDirectory)}" readonly required>
-        <button id="browse" class="secondary" type="button">Examinar...</button>
+        <button id="browse" class="secondary" type="button">${translate(language, 'browse')}</button>
       </div>
       <p id="location-preview" class="muted"></p>
     </div>
     <label class="location">
       <input id="save-in-themes" type="checkbox">
-      Guardar los workspaces en la subcarpeta <code>themes/</code>
+      ${translate(language, 'saveInThemes')}
     </label>
-    <section class="file-list" aria-label="Nombres de archivos por tema">${entryFields}
+    <section class="file-list" aria-label="${translate(language, 'workspaceFiles')}">${entryFields}
     </section>
     <p id="error" role="alert" aria-live="polite"></p>
     <div class="actions">
-      <button id="cancel" class="secondary" type="button">Cancelar</button>
-      <button type="submit">Generar</button>
+      <button id="cancel" class="secondary" type="button">${translate(language, 'cancel')}</button>
+      <button type="submit">${translate(language, 'generate')}</button>
     </div>
   </form>
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
+    const messages = ${messages};
+    function tr(key) {
+      return messages[key];
+    }
     const form = document.getElementById('workspace-form');
     const destination = document.getElementById('destination');
     const themesInput = document.getElementById('save-in-themes');
@@ -91,21 +99,21 @@ export function createWorkspaceExportFormHtml(
         input.parentElement.querySelector('.filename-preview').textContent = name + '.code-workspace';
       });
       locationPreview.textContent = themesInput.checked
-        ? 'Los workspaces se guardarán en themes/ dentro de la carpeta destino.'
-        : 'Los workspaces se guardarán directamente en la carpeta destino.';
+        ? tr('workspacesInSubfolder')
+        : tr('workspacesInDestination');
     }
 
     function validateNames(names) {
       const normalized = [];
       for (const value of names) {
         const name = normalizeName(value);
-        if (!name) return 'Cada tema debe tener un nombre de archivo.';
-        if (name.length > 120) return 'Los nombres no pueden superar los 120 caracteres.';
+        if (!name) return tr('filenameRequired');
+        if (name.length > 120) return tr('filenameTooLong');
         if (/[<>:"\\\\|?*]/.test(name) || name.includes('/') || /[. ]$/.test(name)) {
-          return 'Los nombres no pueden contener caracteres no válidos para un archivo.';
+          return tr('invalidFilenameCharacters');
         }
         const key = name.toLowerCase();
-        if (normalized.includes(key)) return 'Cada workspace debe tener un nombre de archivo distinto.';
+        if (normalized.includes(key)) return tr('duplicateWorkspaceFilename');
         normalized.push(key);
       }
       return '';
@@ -123,7 +131,7 @@ export function createWorkspaceExportFormHtml(
       event.preventDefault();
       const names = filenameInputs.map(input => input.value.trim());
       const validationMessage = !destination.value.trim()
-        ? 'Selecciona una carpeta destino.'
+        ? tr('destinationRequired')
         : validateNames(names);
       if (validationMessage) {
         error.textContent = validationMessage;

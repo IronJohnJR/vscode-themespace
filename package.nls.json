@@ -1,0 +1,17 @@
+{
+  "extension.displayName": "ThemeSpace",
+  "extension.description": "Create custom themes and generate Visual Studio Code workspace files",
+  "command.createTheme": "ThemeSpace: Create Theme",
+  "command.generateWorkspace": "ThemeSpace: Generate Workspace File",
+  "command.manageThemes": "ThemeSpace: Open theme manager",
+  "configuration.title": "ThemeSpace",
+  "language.description": "Language used by the ThemeSpace interface.",
+  "language.editor": "Use the Visual Studio Code display language.",
+  "language.system": "Use the operating system language of the extension host.",
+  "language.spanish": "Spanish",
+  "language.english": "English",
+  "colorValidation.description": "Check the brightness of main background colors against the selected theme type.",
+  "colorValidation.none": "Do not check background brightness.",
+  "colorValidation.warn": "Highlight mismatched background colors but allow saving.",
+  "colorValidation.control": "Ask for confirmation before saving mismatched background colors."
+}

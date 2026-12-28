@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { buildWorkspaceConfiguration, getWorkspaceFolderPath, readThemes, saveTheme, Theme } from './themeStore';
 import { deactivateThemeStudio, registerThemeStudio } from './themeStudioManager';
 import { showWorkspaceExportForm } from './workspaceExportForm';
+import { getCurrentLanguage, localizeErrorMessage, t } from './localization';
 
 const themeFileName = 'themespace.json';
 
@@ -15,25 +16,25 @@ function getThemeFilePath(): string | undefined {
 async function createTheme(): Promise<void> {
   const filePath = getThemeFilePath();
   if (!filePath) {
-    void vscode.window.showErrorMessage('Abre una carpeta de workspace para guardar tus temas.');
+    void vscode.window.showErrorMessage(t('openWorkspaceToSave'));
     return;
   }
 
   const name = await vscode.window.showInputBox({
-    prompt: 'Nombre del tema',
-    placeHolder: 'Mi tema'
+    prompt: t('themeNamePrompt'),
+    placeHolder: t('themeNamePlaceholder')
   });
   if (name === undefined) {
     return;
   }
   if (!name.trim()) {
-    void vscode.window.showErrorMessage('El nombre del tema no puede estar vacío.');
+    void vscode.window.showErrorMessage(t('themeNameRequired'));
     return;
   }
 
   const colorsText = await vscode.window.showInputBox({
-    prompt: 'Colores en formato JSON (ID de color: valor)',
-    placeHolder: '{"editor.background": "#1e1e1e", "editor.foreground": "#d4d4d4"}'
+    prompt: t('colorsPrompt'),
+    placeHolder: t('colorsPlaceholder')
   });
   if (colorsText === undefined) {
     return;
@@ -43,7 +44,7 @@ async function createTheme(): Promise<void> {
   try {
     colors = JSON.parse(colorsText);
   } catch {
-    void vscode.window.showErrorMessage('Los colores deben ser un objeto JSON válido.');
+    void vscode.window.showErrorMessage(t('colorsJsonInvalid'));
     return;
   }
 
@@ -53,7 +54,7 @@ async function createTheme(): Promise<void> {
     Array.isArray(colors) ||
     !Object.entries(colors).every(([key, value]) => key.length > 0 && typeof value === 'string')
   ) {
-    void vscode.window.showErrorMessage('Cada color debe tener un ID y un valor de texto.');
+    void vscode.window.showErrorMessage(t('colorEntriesInvalid'));
     return;
   }
 
@@ -62,18 +63,18 @@ async function createTheme(): Promise<void> {
     const savedThemes = readThemes(filePath);
     if (savedThemes.some((savedTheme) => savedTheme.name === theme.name)) {
       const overwrite = await vscode.window.showWarningMessage(
-        `El tema "${theme.name}" ya existe. ¿Quieres reemplazarlo?`,
-        'Reemplazar'
+        t('themeAlreadyExists', { name: theme.name }),
+        t('replace')
       );
-      if (overwrite !== 'Reemplazar') {
+      if (overwrite !== t('replace')) {
         return;
       }
     }
     saveTheme(filePath, theme);
-    void vscode.window.showInformationMessage(`Tema "${theme.name}" guardado en .vscode/${themeFileName}.`);
+    void vscode.window.showInformationMessage(t('themeSaved', { name: theme.name }));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`No se pudo guardar el tema: ${message}`);
+    const message = error instanceof Error ? localizeErrorMessage(error.message) : String(error);
+    void vscode.window.showErrorMessage(t('saveThemeFailed', { error: message }));
   }
 }
 
@@ -85,7 +86,7 @@ interface ThemeQuickPickItem extends vscode.QuickPickItem {
 async function generateWorkspace(): Promise<void> {
   const filePath = getThemeFilePath();
   if (!filePath) {
-    void vscode.window.showErrorMessage('Abre una carpeta de workspace para cargar tus temas.');
+    void vscode.window.showErrorMessage(t('openWorkspaceToLoad'));
     return;
   }
 
@@ -93,23 +94,23 @@ async function generateWorkspace(): Promise<void> {
   try {
     themes = readThemes(filePath);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`No se pudieron leer los temas: ${message}`);
+    const message = error instanceof Error ? localizeErrorMessage(error.message) : String(error);
+    void vscode.window.showErrorMessage(t('readThemesFailed', { error: message }));
     return;
   }
 
   if (themes.length === 0) {
-    void vscode.window.showInformationMessage('No hay temas guardados. Primero crea un tema.');
+    void vscode.window.showInformationMessage(t('noThemes'));
     return;
   }
 
   const items: ThemeQuickPickItem[] = [
-    { label: 'Todos los temas', description: 'Genera un workspace por tema', allThemes: true },
+    { label: t('allThemes'), description: t('allThemesDescription'), allThemes: true },
     ...themes.map((theme) => ({ label: theme.name, theme }))
   ];
   const selected = await vscode.window.showQuickPick(items, {
     canPickMany: true,
-    placeHolder: 'Selecciona uno o varios temas para generar workspaces'
+    placeHolder: t('selectThemesPlaceholder')
   });
   if (!selected?.length) {
     return;
@@ -124,14 +125,15 @@ async function generateWorkspace(): Promise<void> {
 
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) {
-    void vscode.window.showErrorMessage('El workspace ya no está disponible.');
+    void vscode.window.showErrorMessage(t('workspaceUnavailable'));
     return;
   }
 
   try {
     const form = await showWorkspaceExportForm(
       selectedThemes.map((theme) => ({ themeName: theme.name, defaultName: theme.name })),
-      workspaceFolder.uri.fsPath
+      workspaceFolder.uri.fsPath,
+      getCurrentLanguage()
     );
     if (!form) {
       return;
@@ -156,11 +158,11 @@ async function generateWorkspace(): Promise<void> {
     }
     if (existing.length > 0) {
       const answer = await vscode.window.showWarningMessage(
-        `Ya existen workspaces (${existing.join(', ')}). ¿Quieres reemplazarlos?`,
+        t('existingWorkspaces', { paths: existing.join(', ') }),
         { modal: true },
-        'Reemplazar'
+        t('replace')
       );
-      if (answer !== 'Reemplazar') {
+      if (answer !== t('replace')) {
         return;
       }
     }
@@ -172,11 +174,11 @@ async function generateWorkspace(): Promise<void> {
       writeFileSync(workspaceFile.path, `${JSON.stringify(configuration, null, 2)}\n`, 'utf8');
     }
     void vscode.window.showInformationMessage(
-      `Se generaron ${workspaceFiles.length} workspace(s) en ${outputDirectory}.`
+      t('generatedWorkspaces', { count: workspaceFiles.length, directory: outputDirectory })
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`No se pudo generar el workspace: ${message}`);
+    const message = error instanceof Error ? localizeErrorMessage(error.message) : String(error);
+    void vscode.window.showErrorMessage(t('generateWorkspaceFailed', { error: message }));
   }
 }
 
