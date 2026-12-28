@@ -55,6 +55,17 @@ export class ThemeStore {
     return theme;
   }
 
+  async getMany(ids: string[]): Promise<ThemeDefinition[]> {
+    const themesById = new Map((await this.list()).map((theme) => [theme.id, theme]));
+    return ids.map((id) => {
+      const theme = themesById.get(id);
+      if (!theme) {
+        throw new Error('No se encontro el tema solicitado.');
+      }
+      return theme;
+    });
+  }
+
   async save(value: unknown): Promise<ThemeDefinition> {
     await this.initialize();
     const theme = normalizeTheme(value);

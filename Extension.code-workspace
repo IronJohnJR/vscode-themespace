@@ -1,0 +1,107 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "workbench.colorTheme": "Extension",
+    "workbench.colorCustomizations": {
+      "editor.background": "#1E1E1F",
+      "editor.foreground": "#FFFFFF",
+      "sideBar.background": "#1E1E1F",
+      "sideBar.foreground": "#FFFFFF",
+      "panel.background": "#1E1E1F",
+      "panel.foreground": "#FFFFFF",
+      "terminal.background": "#1E1E1F",
+      "terminal.foreground": "#FFFFFF",
+      "focusBorder": "#2F3B79",
+      "sideBar.border": "#2F3B79",
+      "panel.border": "#2F3B79",
+      "editorGroup.border": "#2F3B79",
+      "activityBar.border": "#2F3B79",
+      "titleBar.border": "#2F3B79",
+      "titleBar.activeBackground": "#1A1D2E",
+      "titleBar.activeForeground": "#FFFFFF",
+      "titleBar.inactiveBackground": "#1E1E1F",
+      "titleBar.inactiveForeground": "#FFFFFF",
+      "activityBar.background": "#1A1D2E",
+      "activityBar.foreground": "#FFFFFF",
+      "statusBar.background": "#1A1D2E",
+      "statusBar.foreground": "#FFFFFF",
+      "editorWarning.foreground": "#FFCC66",
+      "editorWarning.border": "#FFCC66",
+      "notificationsWarningIcon.foreground": "#FFCC66",
+      "editorError.foreground": "#FF6677",
+      "editorError.border": "#FF6677",
+      "editorOverviewRuler.errorForeground": "#FF6677",
+      "notificationsErrorIcon.foreground": "#FF6677",
+      "diffEditor.removedLineBackground": "#E1C2FF1F",
+      "diffEditor.removedTextBackground": "#E1C2FF44",
+      "diffEditorGutter.removedLineBackground": "#E1C2FF66",
+      "diffEditor.insertedLineBackground": "#F8FFC21F",
+      "diffEditor.insertedTextBackground": "#F8FFC244",
+      "diffEditorGutter.insertedLineBackground": "#F8FFC266"
+    },
+    "editor.tokenColorCustomizations": {
+      "textMateRules": [
+        {
+          "name": "Tema Studio - Sintaxis",
+          "scope": [
+            "keyword",
+            "keyword.control",
+            "keyword.operator.expression",
+            "keyword.operator.new",
+            "keyword.operator.word",
+            "storage",
+            "storage.type",
+            "storage.modifier"
+          ],
+          "settings": {
+            "foreground": "#7EFCFC"
+          }
+        },
+        {
+          "name": "Tema Studio - Literales",
+          "scope": [
+            "string",
+            "constant",
+            "constant.numeric",
+            "constant.language",
+            "entity.name.type"
+          ],
+          "settings": {
+            "foreground": "#EDFFC2"
+          }
+        }
+      ]
+    },
+    "editor.semanticTokenColorCustomizations": {
+      "enabled": true,
+      "rules": {
+        "keyword": "#7EFCFC",
+        "string": "#EDFFC2",
+        "number": "#EDFFC2",
+        "boolean": "#EDFFC2",
+        "enumMember": "#EDFFC2"
+      }
+    },
+    "editor.detectIndentation": false,
+    "editor.insertSpaces": false,
+    "editor.tabSize": 4,
+    "files.insertFinalNewline": true,
+    "files.trimTrailingWhitespace": true,
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/bin": true,
+      "**/obj": true,
+      "**/.~*": true
+    },
+    "terminal.integrated.environmentChangesRelaunch": false,
+    "terminal.integrated.enablePersistentSessions": false,
+    "terminal.integrated.hideOnStartup": "always",
+    "git.autofetch": false,
+    "editor.inlayHints.enabled": "offUnlessPressed",
+    "editor.codeLens": false
+  }
+}
