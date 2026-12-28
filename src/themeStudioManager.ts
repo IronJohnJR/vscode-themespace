@@ -337,10 +337,14 @@ function finishPreview(): void {
 }
 
 async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
-  const initialDirectory = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
+  const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+  if (!workspaceFolder) {
+    throw new Error(t('workspaceFolderRequired'));
+  }
+  const sourceWorkspaceFolderPath = workspaceFolder.uri.fsPath;
   const form = await showWorkspaceExportForm(
     themes.map((theme) => ({ themeName: theme.name, defaultName: theme.name })),
-    initialDirectory,
+    sourceWorkspaceFolderPath,
     getCurrentLanguage()
   );
   if (!form) {
@@ -384,7 +388,8 @@ async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
 
   await writeThemeExport(exportDirectory, themes, {
     workspaceNames: form.filenames,
-    workspacesInThemes: form.inThemes
+    workspacesInThemes: form.inThemes,
+    sourceWorkspaceFolderPath
   });
 
   const result = vscode.Uri.file(exportDirectory);
