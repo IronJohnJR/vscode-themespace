@@ -212,7 +212,7 @@ async function handleWebviewMessage(context: vscode.ExtensionContext, message: u
         return;
       case 'generateSelected': {
         const ids = requireStringArray(message.ids, 'ids');
-        const themes = await Promise.all(ids.map((id) => store.get(id)));
+        const themes = await store.getMany(ids);
         await generateThemes(themes);
         return;
       }
@@ -338,13 +338,10 @@ function finishPreview(): void {
 
 async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-  if (!workspaceFolder) {
-    throw new Error(t('workspaceFolderRequired'));
-  }
-  const sourceWorkspaceFolderPath = workspaceFolder.uri.fsPath;
+  const sourceWorkspaceFolderPath = workspaceFolder?.uri.fsPath;
   const form = await showWorkspaceExportForm(
     themes.map((theme) => ({ themeName: theme.name, defaultName: theme.name })),
-    sourceWorkspaceFolderPath,
+    sourceWorkspaceFolderPath ?? '',
     getCurrentLanguage()
   );
   if (!form) {
@@ -389,7 +386,7 @@ async function generateThemes(themes: ThemeDefinition[]): Promise<void> {
   await writeThemeExport(exportDirectory, themes, {
     workspaceNames: form.filenames,
     workspacesInThemes: form.inThemes,
-    sourceWorkspaceFolderPath
+    sourceWorkspaceFolderPath: sourceWorkspaceFolderPath ?? exportDirectory
   });
 
   const result = vscode.Uri.file(exportDirectory);

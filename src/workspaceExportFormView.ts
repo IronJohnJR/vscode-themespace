@@ -70,7 +70,7 @@ export function createWorkspaceExportFormHtml(
     <p id="error" role="alert" aria-live="polite"></p>
     <div class="actions">
       <button id="cancel" class="secondary" type="button">${translate(language, 'cancel')}</button>
-      <button type="submit">${translate(language, 'generate')}</button>
+      <button id="generate" type="submit"${initialDirectory.trim() ? '' : ' disabled'}>${translate(language, 'generate')}</button>
     </div>
   </form>
   <script nonce="${nonce}">
@@ -81,6 +81,7 @@ export function createWorkspaceExportFormHtml(
     }
     const form = document.getElementById('workspace-form');
     const destination = document.getElementById('destination');
+    const generateButton = document.getElementById('generate');
     const themesInput = document.getElementById('save-in-themes');
     const locationPreview = document.getElementById('location-preview');
     const error = document.getElementById('error');
@@ -101,6 +102,10 @@ export function createWorkspaceExportFormHtml(
       locationPreview.textContent = themesInput.checked
         ? tr('workspacesInSubfolder')
         : tr('workspacesInDestination');
+    }
+
+    function updateDestinationState() {
+      generateButton.disabled = !destination.value.trim();
     }
 
     function validateNames(names) {
@@ -150,11 +155,13 @@ export function createWorkspaceExportFormHtml(
       if (message.type === 'destinationSelected') {
         destination.value = message.path;
         error.textContent = '';
+        updateDestinationState();
       } else if (message.type === 'formError') {
         error.textContent = message.message;
       }
       updatePreview();
     });
+    updateDestinationState();
     updatePreview();
     filenameInputs[0]?.focus();
   </script>

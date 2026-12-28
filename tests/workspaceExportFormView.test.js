@@ -17,6 +17,17 @@ test('renders destination browsing, subfolder choice, and one filename field per
   assert.match(html, /color-scheme: var\(--vscode-color-scheme/);
 });
 
+test('requires a destination before enabling generation', () => {
+  const entries = [{ themeName: 'Noche', defaultName: 'Noche' }];
+  const emptyDestinationHtml = createWorkspaceExportFormHtml(entries, '');
+  const selectedDestinationHtml = createWorkspaceExportFormHtml(entries, 'C:\\Projects\\Agenda');
+
+  assert.match(emptyDestinationHtml, /id="generate" type="submit" disabled/);
+  assert.match(emptyDestinationHtml, /generateButton\.disabled = !destination\.value\.trim\(\)/);
+  assert.match(emptyDestinationHtml, /updateDestinationState\(\);/);
+  assert.doesNotMatch(selectedDestinationHtml, /id="generate" type="submit" disabled/);
+});
+
 test('escapes theme names before rendering them into the form', () => {
   const html = createWorkspaceExportFormHtml([
     { themeName: '"><script>alert(1)</script>', defaultName: 'Agenda' }
