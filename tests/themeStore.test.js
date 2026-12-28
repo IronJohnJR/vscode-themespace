@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
-const { join } = require('node:path');
+const { dirname, join, resolve } = require('node:path');
 const test = require('node:test');
 const {
   buildWorkspaceConfiguration,
@@ -56,4 +56,17 @@ test('resolves the project folder from the workspace file location', () => {
   );
 
   assert.deepEqual(configuration.folders, [{ path: '..' }]);
+});
+
+test('resolves a project folder from a custom workspace export destination', () => {
+  const baseDirectory = join(tmpdir(), 'themespace-paths');
+  const projectFolder = join(baseDirectory, 'new-project');
+  const workspaceFile = join(baseDirectory, 'exports', 'themes', 'Agenda.code-workspace');
+  const folderPath = getWorkspaceFolderPath(workspaceFile, projectFolder);
+
+  assert.equal(folderPath, '../../new-project');
+  assert.equal(
+    resolve(dirname(workspaceFile), folderPath),
+    projectFolder
+  );
 });

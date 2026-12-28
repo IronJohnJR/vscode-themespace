@@ -8,6 +8,7 @@ import {
 } from './themeModel';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { getWorkspaceFolderPath } from './themeStore';
 
 export interface GeneratedThemeFiles {
   filename: string;
@@ -19,6 +20,7 @@ export interface GeneratedThemeFiles {
 export interface ThemeExportOptions {
   workspaceNames?: string[];
   workspacesInThemes?: boolean;
+  sourceWorkspaceFolderPath?: string;
 }
 
 function filenameFor(theme: ThemeDefinition): string {
@@ -109,14 +111,22 @@ export async function writeThemeExport(
     throw new Error('Cada workspace debe tener un nombre de archivo distinto.');
   }
 
-  const themesDirectory = path.join(exportDirectory, 'themes');
+  const resolvedExportDirectory = path.resolve(exportDirectory);
+  const themesDirectory = path.join(resolvedExportDirectory, 'themes');
   await fs.mkdir(themesDirectory, { recursive: true });
   const manifest = createThemeExtensionManifest(themes);
-  await fs.writeFile(path.join(exportDirectory, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  const workspacesDirectory = options.workspacesInThemes ? themesDirectory : exportDirectory;
-  const workspaceFolderPath = options.workspacesInThemes ? '..' : '.';
+  await fs.writeFile(path.join(resolvedExportDirectory, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const workspacesDirectory = options.workspacesInThemes ? themesDirectory : resolvedExportDirectory;
+  const sourceWorkspaceFolderPath = path.resolve(
+    options.sourceWorkspaceFolderPath ?? resolvedExportDirectory
+  );
 
   for (const [index, theme] of themes.entries()) {
+    const workspacePath = path.join(
+      workspacesDirectory,
+      `${workspaceNames?.[index] ?? filenameFor(theme)}.code-workspace`
+    );
+    const workspaceFolderPath = getWorkspaceFolderPath(workspacePath, sourceWorkspaceFolderPath);
     const generated = createGeneratedThemeFiles(theme, workspaceFolderPath);
     await fs.writeFile(
       path.join(themesDirectory, `${generated.filename}.json`),
@@ -124,7 +134,7 @@ export async function writeThemeExport(
       'utf8'
     );
     await fs.writeFile(
-      path.join(workspacesDirectory, `${workspaceNames?.[index] ?? generated.filename}.code-workspace`),
+      workspacePath,
       `${JSON.stringify(generated.workspace, null, 2)}\n`,
       'utf8'
     );

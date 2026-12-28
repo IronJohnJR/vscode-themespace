@@ -59,10 +59,12 @@ test('writes one theme file and workspace for each selected theme', async (t) =>
   assert.equal(themeFiles.length, 2);
   assert.equal(workspaces.filter((name) => name.endsWith('.code-workspace')).length, 2);
   for (const files of generated) {
+    const workspacePath = path.join(directory, `${files.filename}.code-workspace`);
     const workspace = JSON.parse(
-      await fs.readFile(path.join(directory, `${files.filename}.code-workspace`), 'utf8')
+      await fs.readFile(workspacePath, 'utf8')
     );
     assert.equal(workspace.settings['workbench.colorTheme'], files.label);
+    assert.equal(workspace.folders[0].path, '.');
   }
 });
 
@@ -87,6 +89,36 @@ test('writes custom-named workspaces in the themes folder with a project-relativ
     const workspace = JSON.parse(await fs.readFile(path.join(directory, 'themes', filename), 'utf8'));
     assert.equal(workspace.folders[0].path, '..');
   }
+});
+
+test('references the actual project from custom export destinations with or without the themes subfolder', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'tema-studio-external-export-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const projectDirectory = path.join(directory, 'new-project');
+  const exportRoot = path.join(directory, 'export-root');
+  const exportSubfolder = path.join(directory, 'export-subfolder');
+  await fs.mkdir(projectDirectory, { recursive: true });
+  const themes = [createDefaultTheme('first-12345678', 'IronJohn')];
+
+  await writeThemeExport(exportRoot, themes, {
+    workspaceNames: ['Root'],
+    sourceWorkspaceFolderPath: projectDirectory
+  });
+  await writeThemeExport(exportSubfolder, themes, {
+    workspaceNames: ['Nested'],
+    workspacesInThemes: true,
+    sourceWorkspaceFolderPath: projectDirectory
+  });
+
+  const rootWorkspacePath = path.join(exportRoot, 'Root.code-workspace');
+  const nestedWorkspacePath = path.join(exportSubfolder, 'themes', 'Nested.code-workspace');
+  const rootWorkspace = JSON.parse(await fs.readFile(rootWorkspacePath, 'utf8'));
+  const nestedWorkspace = JSON.parse(await fs.readFile(nestedWorkspacePath, 'utf8'));
+  assert.equal(rootWorkspace.folders[0].path, '../new-project');
+  assert.equal(nestedWorkspace.folders[0].path, '../../new-project');
+  assert.equal(path.resolve(path.dirname(rootWorkspacePath), rootWorkspace.folders[0].path), projectDirectory);
+  assert.equal(path.resolve(path.dirname(nestedWorkspacePath), nestedWorkspace.folders[0].path), projectDirectory);
+  assert.deepEqual(await fs.readdir(projectDirectory), []);
 });
 
 test('rejects duplicate workspace filenames before writing export files', async (t) => {
